@@ -39,7 +39,6 @@ services:
   app:
     build:
       context: .
-      target: runtime
     image: devops16-app
     env_file:
       - .env

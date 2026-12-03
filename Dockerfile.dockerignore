@@ -1,0 +1,56 @@
+# Что не попадает в рабочий образ.
+# Этот файл действует только при сборке `docker build -f Dockerfile`.
+# Для Dockerfile.test работает обычный .dockerignore (там тесты нужны).
+
+# Тесты и всё, что нужно только проверкам
+tests/
+requirements-dev.txt
+pytest.ini
+ruff.toml
+
+# Сборочные скрипты и CI
+scripts/
+ci/
+.github/
+Makefile
+deploy.sh
+
+# Документация
+README.md
+QUALITY_POLICY.md
+SECURITY_POLICY.md
+
+# Сам Docker-контекст
+Dockerfile
+Dockerfile.test
+Dockerfile.dockerignore
+.dockerignore
+docker-compose.yml
+
+# Секреты
+.env
+.env.*
+!.env.example
+
+# Git и локальные данные
+.git
+.gitignore
+data
+backups
+reports
+artifacts
+*.db
+.coverage
+htmlcov
+
+# Кэши
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+
+# Виртуальные окружения и редакторы
+.venv
+venv
+.idea
+.vscode
