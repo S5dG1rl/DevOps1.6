@@ -1,7 +1,4 @@
 # syntax=docker/dockerfile:1
-#
-# Рабочий образ приложения. Тесты и инструменты проверок живут
-# в Dockerfile.test и в этот образ не попадают.
 
 FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS base
 
