@@ -12,8 +12,6 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --no-compile -r requirements.txt
 
-# Стадия без базового образа: только файлы приложения.
-# Нужна, чтобы рабочий образ забрал их ОДНИМ слоем, а не пятью.
 FROM scratch AS app
 
 COPY --chown=1001:1001 app /app/app
