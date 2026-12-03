@@ -32,6 +32,7 @@ venv
 
 # Сам Docker-контекст и документация
 Dockerfile
+Dockerfile.test
 docker-compose.yml
 .dockerignore
 README.md

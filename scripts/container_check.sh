@@ -38,11 +38,13 @@ wait_healthy() {
 step "1. Политики контейнерного окружения"
 
 # Проверяем только строки инструкций, а не комментарии.
-if grep -qiE '^FROM[[:space:]].*:latest' Dockerfile; then
-    bad "в Dockerfile используется тег latest"
-else
-    ok "в Dockerfile нет тега latest"
-fi
+for df in Dockerfile Dockerfile.test; do
+    if grep -qiE '^FROM[[:space:]].*:latest' "$df"; then
+        bad "в $df используется тег latest"
+    else
+        ok "в $df нет тега latest"
+    fi
+done
 
 if grep -qE '^[[:space:]]*image:.*:latest' docker-compose.yml; then
     bad "в compose используется тег latest"
@@ -50,11 +52,13 @@ else
     ok "в compose нет тега latest"
 fi
 
-if grep -qE '^FROM[[:space:]]+[^@]+@sha256:' Dockerfile; then
-    ok "базовый образ зафиксирован по digest"
-else
-    bad "базовый образ не зафиксирован по digest"
-fi
+for df in Dockerfile Dockerfile.test; do
+    if grep -qE '^FROM[[:space:]]+[^@]+@sha256:' "$df"; then
+        ok "$df: базовый образ зафиксирован по digest"
+    else
+        bad "$df: базовый образ не зафиксирован по digest"
+    fi
+done
 
 if $COMPOSE config 2>/dev/null | grep -q 'published: "5432"'; then
     bad "порт базы данных публикуется наружу"
@@ -111,7 +115,7 @@ else
 fi
 
 step "5. Проверки внутри контейнера"
-if docker build --target test -t "$TEST_IMAGE" . >/dev/null 2>&1; then
+if docker build -f Dockerfile.test -t "$TEST_IMAGE" . >/dev/null 2>&1; then
     ok "образ для проверок собран"
     if docker run --rm "$TEST_IMAGE" sh -c 'mkdir -p reports && ruff check . && ruff format --check . && bandit -r app/ -q && pytest -q' 2>&1 | tail -6; then
         ok "линтер, форматирование, SAST и тесты пройдены"

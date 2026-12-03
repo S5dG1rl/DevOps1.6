@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1
+#
+# Образ проверок: тесты, линтер, форматирование, SAST.
+# Используется в CI и в make container-check. В рабочий образ не попадает.
+
+FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir --no-compile -r requirements.txt
+
+FROM base AS test
+
+COPY requirements-dev.txt ./
+RUN pip install --no-cache-dir --no-compile -r requirements-dev.txt
+
+COPY . .
+
+# Один RUN: проверки в этом же слое, чтобы при падении сборка встала.
+# reports/ создаётся, потому что pytest.ini пишет туда отчёты,
+# а .dockerignore исключает этот каталог из контекста.
+RUN mkdir -p reports \
+    && pytest -q \
+    && ruff check . \
+    && ruff format --check . \
+    && bandit -r app/ -q
+
+CMD ["pytest"]

@@ -1,8 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# base    — рабочие зависимости (без инструментов проверки)
-# test    — тесты и анализаторы; при падении сборка останавливается
-# runtime — рабочий образ, код берётся из проверенной стадии
+# Рабочий образ приложения. Тесты и инструменты проверок живут
+# в Dockerfile.test и в этот образ не попадают.
 
 FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS base
 
@@ -16,33 +15,22 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --no-compile -r requirements.txt
 
-FROM base AS test
+# Стадия без базового образа: только файлы приложения.
+# Нужна, чтобы рабочий образ забрал их ОДНИМ слоем, а не пятью.
+FROM scratch AS app
 
-COPY requirements-dev.txt ./
-RUN pip install --no-cache-dir --no-compile -r requirements-dev.txt
-
-COPY . .
-
-# Один RUN: проверки и подготовка каталога для рантайма.
-# reports/ создаётся, потому что pytest.ini пишет туда отчёты, а .dockerignore
-# этот каталог из контекста исключает.
-RUN mkdir -p reports \
-    && pytest -q \
-    && ruff check . \
-    && ruff format --check . \
-    && bandit -r app/ -q \
-    && mkdir -p /dist \
-    && cp -r app static templates scripts alembic alembic.ini /dist/ \
-    && find /dist -name __pycache__ -type d -prune -exec rm -rf {} +
-
-CMD ["pytest"]
+COPY --chown=1001:1001 app /app/app
+COPY --chown=1001:1001 static /app/static
+COPY --chown=1001:1001 templates /app/templates
+COPY --chown=1001:1001 alembic /app/alembic
+COPY --chown=1001:1001 alembic.ini /app/alembic.ini
 
 FROM base AS runtime
 
 RUN groupadd --system --gid 1001 app \
     && useradd --system --uid 1001 --gid app --home-dir /app --shell /usr/sbin/nologin app
 
-COPY --from=test --chown=1001:1001 /dist/ /app/
+COPY --from=app --chown=1001:1001 /app/ /app/
 
 USER 1001:1001
 

@@ -54,7 +54,7 @@ jobs:
       # ---------- стиль и статический анализ ----------
       - name: Стиль, форматирование, SAST, Dockerfile
         run: |
-          docker buildx build --target test --load \
+          docker buildx build -f Dockerfile.test --load \
             --cache-from type=gha --cache-to type=gha,mode=max \
             -t devops16-test .
           docker run --rm devops16-test sh -c 'ruff check . && ruff format --check . && bandit -r app/ -q'
@@ -112,7 +112,7 @@ jobs:
       # ---------- сборка образа ----------
       - name: Сборка образа с тегом по commit SHA
         run: |
-          docker buildx build --target runtime --load \
+          docker buildx build -f Dockerfile --load \
             --cache-from type=gha --cache-to type=gha,mode=max \
             -t devops16-app:$SHA_TAG -t devops16-app:ci .
           docker images devops16-app --format '{{.Repository}}:{{.Tag}} {{.Size}}'
