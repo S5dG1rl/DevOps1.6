@@ -86,14 +86,31 @@ else
     bad ".dockerignore отсутствует или не исключает .env"
 fi
 
-step "2. Сборка образа"
-if $COMPOSE build --pull 2>&1 | tail -2; then
-    ok "образ собран"
+# Проверки идут ДО сборки рабочего образа: упали — образ не собирается.
+step "2. Проверки внутри контейнера"
+if docker build -f Dockerfile.test -t "$TEST_IMAGE" . >/dev/null 2>&1; then
+    ok "образ для проверок собран"
+    if docker run --rm "$TEST_IMAGE" sh -c 'mkdir -p reports && ruff check . && ruff format --check . && bandit -r app/ -q && pytest -q' 2>&1 | tail -6; then
+        ok "линтер, форматирование, SAST и тесты пройдены"
+    else
+        bad "проверки внутри контейнера не пройдены"
+    fi
 else
-    bad "сборка образа не удалась"
+    bad "не удалось собрать образ для проверок"
 fi
 
-step "3. Пользователь процесса"
+step "3. Сборка рабочего образа"
+if [ "$FAILED" -eq 0 ]; then
+    if $COMPOSE build --pull 2>&1 | tail -2; then
+        ok "образ собран"
+    else
+        bad "сборка образа не удалась"
+    fi
+else
+    bad "сборка пропущена: проверки не пройдены"
+fi
+
+step "4. Пользователь процесса"
 uid=$($COMPOSE run --rm --no-deps --entrypoint id app -u 2>/dev/null | tr -d '\r')
 if [ -n "$uid" ] && [ "$uid" != "0" ]; then
     ok "приложение работает от непривилегированного пользователя (uid=$uid)"
@@ -101,7 +118,7 @@ else
     bad "приложение работает от root"
 fi
 
-step "4. Секреты в образе"
+step "5. Секреты в образе"
 if $COMPOSE run --rm --no-deps --entrypoint sh app -c 'test -e /app/.env' >/dev/null 2>&1; then
     bad "файл .env попал в образ"
 else
@@ -112,18 +129,6 @@ if $COMPOSE run --rm --no-deps --entrypoint sh app -c 'test -d /app/.git' >/dev/
     bad "каталог .git попал в образ"
 else
     ok "каталога .git в образе нет"
-fi
-
-step "5. Проверки внутри контейнера"
-if docker build -f Dockerfile.test -t "$TEST_IMAGE" . >/dev/null 2>&1; then
-    ok "образ для проверок собран"
-    if docker run --rm "$TEST_IMAGE" sh -c 'mkdir -p reports && ruff check . && ruff format --check . && bandit -r app/ -q && pytest -q' 2>&1 | tail -6; then
-        ok "линтер, форматирование, SAST и тесты пройдены"
-    else
-        bad "проверки внутри контейнера не пройдены"
-    fi
-else
-    bad "не удалось собрать образ для проверок"
 fi
 
 step "6. Запуск окружения"
