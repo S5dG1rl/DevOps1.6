@@ -12,8 +12,6 @@ permissions:
   packages: write
 
 env:
-  # Все docker-команды идут в контейнер DinD, а не в демон раннера.
-  # Job выполняется на хосте, поэтому сервис доступен через localhost.
   DOCKER_HOST: tcp://127.0.0.1:2375
   COMPOSE: docker compose
   SHA_TAG: ${{ github.sha }}
@@ -47,11 +45,9 @@ jobs:
       - name: Кэш сборки
         uses: docker/setup-buildx-action@v3
 
-      # ---------- защита критических файлов ----------
       - name: Защита критических файлов
         run: bash scripts/ci_guards.sh
 
-      # ---------- стиль и статический анализ ----------
       - name: Стиль, форматирование, SAST, Dockerfile
         run: |
           docker buildx build -f Dockerfile.test --load \
@@ -60,7 +56,6 @@ jobs:
           docker run --rm devops16-test sh -c 'ruff check . && ruff format --check . && bandit -r app/ -q'
           docker run --rm -i hadolint/hadolint < Dockerfile
 
-      # ---------- безопасность ----------
       - name: Поиск секретов (gitleaks)
         run: |
           docker build -f ci/secret-scan.Dockerfile -t secret-scan .
@@ -69,19 +64,15 @@ jobs:
         run: |
           docker build -f ci/deps-audit.Dockerfile -t deps-audit .
 
-      # ---------- тесты на отдельной БД ----------
       - name: Тесты (отдельная тестовая БД)
         run: bash scripts/ci_tests.sh
 
-      # ---------- миграции ----------
       - name: Миграции на чистой БД
         run: bash scripts/ci_migrations.sh
 
-      # ---------- резервное копирование ----------
       - name: Бэкап и восстановление
         run: bash scripts/ci_backup.sh
 
-      # ---------- контейнерная проверка ----------
       - name: Тестовое окружение для compose
         run: |
           cat > .env <<'EOF'
@@ -109,7 +100,6 @@ jobs:
           echo "::error title=container-check::$msg"
           docker compose logs app 2>&1 | tail -20 || true
 
-      # ---------- сборка образа ----------
       - name: Сборка образа с тегом по commit SHA
         run: |
           docker buildx build -f Dockerfile --load \
@@ -117,12 +107,10 @@ jobs:
             -t devops16-app:$SHA_TAG -t devops16-app:ci .
           docker images devops16-app --format '{{.Repository}}:{{.Tag}} {{.Size}}'
 
-      # ---------- анализ образа ----------
       - name: Анализ контейнерного образа (trivy, отчёт)
         run: |
           docker build -f ci/image-scan.Dockerfile -t image-scan . 2>&1 | tail -20
 
-      # ---------- публикация ----------
       - name: Вход в реестр
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
@@ -140,7 +128,6 @@ jobs:
           docker push "$IMAGE:latest"
           echo "опубликован $IMAGE:$SHA_TAG"
 
-      # ---------- отчёты ----------
       - name: Сохранить отчёты
         if: always()
         uses: actions/upload-artifact@v4
