@@ -1,0 +1,70 @@
+# Предэксплуатационное окружение (лаба 6).
+# Образ берётся из реестра и НЕ пересобирается на сервере.
+# Настройки приходят из .env.deploy, а не из образа.
+
+name: devops16-deploy
+
+services:
+  db:
+    image: postgres:17@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mountains_db}
+      POSTGRES_USER: ${POSTGRES_USER:-app_db_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Не задан DB_PASSWORD в .env.deploy}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - backend
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app_db_user} -d ${POSTGRES_DB:-mountains_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  app:
+    image: ${IMAGE:?Не задан IMAGE — образ должен прийти из реестра}
+    env_file:
+      - .env.deploy
+    environment:
+      APP_ENV: ${APP_ENV:-preproduction}
+      APP_VERSION: ${APP_VERSION:-0.0.0}
+      GIT_SHA: ${GIT_SHA:-unknown}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-app_db_user}:${DB_PASSWORD}@db:5432/${POSTGRES_DB:-mountains_db}
+    ports:
+      - "127.0.0.1:8081:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+      - edge
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+    stop_grace_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+networks:
+  backend:
+    internal: true
+  edge:
+
+volumes:
+  pgdata:

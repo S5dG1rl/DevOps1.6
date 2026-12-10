@@ -185,3 +185,11 @@ def test_invalid_token_cannot_create_mountain(client):
         },
     )
     assert response.status_code == 401
+
+
+def test_version_endpoint(client):
+    response = client.get("/version")
+    assert response.status_code == 200
+    payload = response.json()
+    assert "version" in payload
+    assert "git_sha" in payload

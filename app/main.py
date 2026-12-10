@@ -123,6 +123,16 @@ def health(db: Session = Depends(get_db)):
     }
 
 
+@app.get("/version")
+def version():
+    """Версия работающего релиза — для проверки после развёртывания (CD)."""
+    return {
+        "version": os.getenv("APP_VERSION", "0.2.0"),
+        "git_sha": os.getenv("GIT_SHA", "unknown"),
+        "environment": os.getenv("APP_ENV", "development"),
+    }
+
+
 # ============================================
 # Mountains (не требуют аутентификации для чтения)
 # ============================================

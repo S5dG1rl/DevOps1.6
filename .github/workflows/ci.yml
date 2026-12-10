@@ -137,3 +137,33 @@ jobs:
             reports/
             artifacts/
           if-no-files-found: warn
+
+  # ---------- CD: развёртывание в предэксплуатационное окружение ----------
+  # Требует self-hosted раннера в сети целевого сервера: облачный раннер
+  # не видит приватный адрес ВМ. Включается вручную или по тегу v*.
+  deploy:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: self-hosted
+    environment: preproduction
+    concurrency:
+      group: deploy-preproduction
+      cancel-in-progress: false
+    steps:
+      - name: Определить тег
+        id: tag
+        run: echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Развернуть на целевом сервере
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/id_deploy \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd /srv/devops16 && IMAGE=ghcr.io/s5dg1rl/devops1.6:'$TAG' bash deploy.sh '$TAG'"

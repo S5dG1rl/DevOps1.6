@@ -90,3 +90,11 @@ clean: ## Удалить отчёты и кэши
 
 protect: ## Обновить хэши защищённых скриптов и пайплайна
 	sha256sum scripts/ci_guards.sh scripts/ci_tests.sh scripts/ci_migrations.sh scripts/ci_backup.sh scripts/container_check.sh ci/secret-scan.Dockerfile ci/deps-audit.Dockerfile ci/image-scan.Dockerfile .github/workflows/ci.yml > ci/protected.sha256
+
+
+deploy: ## Развернуть тег в предэксплуатационном окружении: make deploy TAG=v0.5.0
+	@test -n "$(TAG)" || (echo "Usage: make deploy TAG=<tag>" && exit 1)
+	bash deploy/deploy.sh "$(TAG)"
+
+rollback: ## Вернуть предыдущую версию в предэксплуатационном окружении
+	bash deploy/rollback.sh
