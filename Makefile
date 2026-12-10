@@ -87,3 +87,6 @@ reports: ## Создать каталог reports/
 
 clean: ## Удалить отчёты и кэши
 	rm -rf $(REPORTS) .pytest_cache .ruff_cache
+
+protect: ## Обновить хэши защищённых скриптов и пайплайна
+	sha256sum scripts/ci_guards.sh scripts/ci_tests.sh scripts/ci_migrations.sh scripts/ci_backup.sh scripts/container_check.sh ci/secret-scan.Dockerfile ci/deps-audit.Dockerfile ci/image-scan.Dockerfile .github/workflows/ci.yml > ci/protected.sha256

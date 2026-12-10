@@ -65,6 +65,19 @@ else
     ok "критические файлы не менялись"
 fi
 
+# Проверяем, что сами скрипты проверок и пайплайн не изменены.
+# Хэши лежат в ci/protected.sha256; обновить: make protect.
+if [ -f ci/protected.sha256 ]; then
+    if sha256sum -c ci/protected.sha256 >/dev/null 2>&1; then
+        ok "скрипты проверок и пайплайн не изменены"
+    else
+        bad "изменены скрипты проверок или пайплайн"
+        sha256sum -c ci/protected.sha256 2>&1 | grep -i 'FAILED' | sed 's/^/         /' | head -5
+    fi
+else
+    bad "нет ci/protected.sha256 — нечем проверить скрипты"
+fi
+
 if [ "$FAILED" -eq 0 ]; then
     echo "  ИТОГ: критическая часть приёмки не ослаблена"
 else
