@@ -22,7 +22,6 @@ echo "== прогоняем миграции и тесты =="
 rc=0
 docker rm -f tests-run >/dev/null 2>&1 || true
 docker run --name tests-run --network "$NET" \
-    -e DATABASE_URL=postgresql://test:test@pg-test:5432/mountains_test \
     devops16-test sh -c 'alembic upgrade head && pytest -q' || rc=$?
 
 mkdir -p reports
