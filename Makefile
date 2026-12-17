@@ -92,13 +92,6 @@ protect: ## Обновить хэши защищённых скриптов, п�
 	sha256sum scripts/ci_guards.sh scripts/ci_tests.sh scripts/ci_migrations.sh scripts/ci_backup.sh scripts/container_check.sh ci/secret-scan.Dockerfile ci/deps-audit.Dockerfile ci/image-scan.Dockerfile .github/workflows/ci.yml ansible/ansible.cfg ansible/site.yml ansible/inventory/hosts.yml ansible/group_vars/all.yml ansible/group_vars/development/vars.yml ansible/group_vars/preproduction/vars.yml ansible/group_vars/development/vault.yml ansible/group_vars/preproduction/vault.yml ansible/roles/base/tasks/main.yml ansible/roles/base/handlers/main.yml ansible/roles/base/templates/daemon.json.j2 ansible/roles/base/templates/sshd_hardening.conf.j2 ansible/roles/app/tasks/main.yml ansible/roles/app/templates/env.j2 ansible/roles/app/templates/env.deploy.j2 ansible/roles/verify/tasks/main.yml .github/workflows/infra.yml > ci/protected.sha256
 
 
-deploy: ## Развернуть тег в предэксплуатационном окружении: make deploy TAG=v0.5.0
-	@test -n "$(TAG)" || (echo "Usage: make deploy TAG=<tag>" && exit 1)
-	bash deploy/deploy.sh "$(TAG)"
-
-rollback: ## Вернуть предыдущую версию в предэксплуатационном окружении
-	bash deploy/rollback.sh
-
 ansible-syntax: ## Проверить синтаксис Ansible
 	cd ansible && ansible-playbook site.yml --syntax-check
 
