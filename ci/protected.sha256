@@ -23,3 +23,4 @@ f24bb36e5be90769b2e8e6a24f8990a45f60389bd24991538f51a0a883d1f4a6  ansible/roles/
 5d733b5d151c278b58a3a945d1228a7452e6fdd7b1d6110c900f7a2feafd8ddb  ansible/roles/app/templates/env.j2
 0cf4fa6263ec1d554514712fec41572dff13e6b5e4b865b8fcaaeded548b5cdb  ansible/roles/app/templates/env.deploy.j2
 c6dcc18022ff193b36db700541005856da3410cdafc8c7b592986db85e3f70a7  ansible/roles/verify/tasks/main.yml
+ea46bd901f7ad3b5b200c147ff484894cf53f690ece149cbbdc1c419cd50a437  .github/workflows/infra.yml
