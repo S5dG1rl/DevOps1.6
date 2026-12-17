@@ -1,0 +1,11 @@
+---
+- name: Настройка инфраструктуры и приложения
+  hosts: development:preproduction
+  become: true
+  gather_facts: true
+  vars:
+    repo_root: "{{ playbook_dir }}/.."
+  roles:
+    - base
+    - app
+    - verify

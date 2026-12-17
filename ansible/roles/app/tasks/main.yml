@@ -1,0 +1,66 @@
+---
+- name: Скопировать исполняемые скрипты развёртывания
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/deploy/{{ item }}"
+    dest: "{{ app_dir }}/{{ item }}"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0755"
+  loop:
+    - deploy.sh
+    - check.sh
+    - rollback.sh
+
+- name: Скопировать compose-файл развёртывания
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/deploy/docker-compose.deploy.yml"
+    dest: "{{ app_dir }}/docker-compose.deploy.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0644"
+
+- name: Настройки окружения (.env)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+
+- name: Секреты окружения (.env.deploy)
+  ansible.builtin.template:
+    src: env.deploy.j2
+    dest: "{{ app_dir }}/.env.deploy"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+
+- name: Текущая версия
+  ansible.builtin.copy:
+    content: "{{ image_tag }}\n"
+    dest: "{{ app_dir }}/.current_tag"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0644"
+
+- name: Поднять базу данных
+  ansible.builtin.command:
+    cmd: docker compose -f docker-compose.deploy.yml up -d db
+    chdir: "{{ app_dir }}"
+  changed_when: false
+  become: true
+
+- name: Применить миграции
+  ansible.builtin.command:
+    cmd: docker compose -f docker-compose.deploy.yml run --rm app alembic upgrade head
+    chdir: "{{ app_dir }}"
+  changed_when: false
+  become: true
+
+- name: Поднять приложение
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    files:
+      - docker-compose.deploy.yml
+    state: present
+  become: true

@@ -1,0 +1,7 @@
+# Предэксплуатационное окружение: целевой сервер VM2.
+app_env: preproduction
+app_dir: /srv/devops16
+app_port: 8081
+db_name: mountains_db
+db_user: app_db_user
+image_tag: v0.5.0

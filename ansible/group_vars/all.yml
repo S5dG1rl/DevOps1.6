@@ -1,0 +1,24 @@
+# Общие параметры для всех узлов.
+project_name: devops16
+registry_host: "192.168.204.10:5000"
+image_repo: "devops16-app"
+deploy_user: devops2
+
+# Публичный ключ администратора VM1 — для доступа к пользователю развёртывания.
+deploy_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEROeIMTp/ARUluqR1SDOSkeTpXd+md0ePGQ09Ioixxm admin@DevOps1"
+
+common_packages:
+  - ca-certificates
+  - curl
+  - git
+  - ufw
+  - docker.io
+  - docker-compose
+  - python3-docker
+
+docker_log_max_size: "10m"
+docker_log_max_files: 3
+
+# Порт SSH нужен для управления. Остальные порты разрешаются окружением.
+ufw_allow_rules:
+  - { port: "22", proto: tcp, from: "192.168.204.0/24" }

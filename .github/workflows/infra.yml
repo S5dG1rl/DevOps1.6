@@ -1,0 +1,39 @@
+name: Infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Группа узлов: preproduction или development'
+        required: false
+        default: 'preproduction'
+  push:
+    paths:
+      - 'ansible/**'
+      - '.github/workflows/infra.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ansible:
+    runs-on: self-hosted
+    environment: preproduction
+    concurrency:
+      group: infra-preproduction
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Проверить синтаксис
+        run: |
+          cd ansible
+          ansible-playbook site.yml --syntax-check
+
+      - name: Применить конфигурацию
+        env:
+          LIMIT: ${{ github.event.inputs.limit }}
+        run: |
+          cd ansible
+          ansible-playbook site.yml --limit "${LIMIT:-preproduction}"

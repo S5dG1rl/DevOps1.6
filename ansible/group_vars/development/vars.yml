@@ -1,0 +1,11 @@
+# Окружение разработки: локальная ВМ, отдельный каталог и порт.
+app_env: development
+app_dir: /srv/devops16-dev
+app_port: 8082
+db_name: mountains_dev
+db_user: app_db_user
+image_tag: v0.4.0
+
+ufw_allow_rules:
+  - { port: "22", proto: tcp, from: "192.168.204.0/24" }
+  - { port: "5000", proto: tcp, from: "192.168.204.0/24" }

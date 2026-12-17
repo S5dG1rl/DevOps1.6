@@ -1,0 +1,33 @@
+---
+- name: Дождаться, пока приложение ответит на /health
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/health"
+    return_content: true
+  register: health
+  retries: 30
+  delay: 2
+  until: health.status == 200
+  changed_when: false
+
+- name: Проверить, что работает нужная версия
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/version"
+    return_content: true
+  register: version
+  retries: 10
+  delay: 2
+  until: version.status == 200 and version.json.git_sha == image_tag
+  changed_when: false
+
+- name: Проверить основной сценарий
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}/api/mountains"
+  register: scenario
+  retries: 10
+  delay: 2
+  until: scenario.status == 200
+  changed_when: false
+
+- name: Показать работающую версию
+  ansible.builtin.debug:
+    msg: "Работает {{ version.json.version }} ({{ version.json.git_sha }}), окружение {{ version.json.environment }}"

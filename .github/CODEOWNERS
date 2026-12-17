@@ -10,3 +10,4 @@
 /scripts/ci_guards.sh   @S5dG1rl
 /scripts/ci_tests.sh    @S5dG1rl
 /scripts/container_check.sh @S5dG1rl
+/ansible/               @S5dG1rl
