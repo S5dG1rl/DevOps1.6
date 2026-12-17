@@ -298,3 +298,4 @@ sudo bash -c 'cd /home/appuser/DevOps1.6/ansible && \
 Проверено: повторный запуск даёт `changed=0`; ручное изменение `.env`
 восстанавливается повторным запуском; после настройки проверяются
 `/health`, `/version` и `/api/mountains`.
+<!-- demo change -->
