@@ -250,8 +250,9 @@ make rollback            # вернуть предыдущую версию
 В `ci.yml` добавлена джоба `deploy`: запускается вручную или по тегу `v*`,
 требует подтверждения через GitHub Environment, ограничена группой
 `deploy-preproduction` (одновременные развёртывания запрещены).
-Ей нужен self-hosted раннер в сети целевого сервера: облачный раннер
-приватный адрес не видит.
+Джоба выполняется на self-hosted раннере `devops1-runner` (VM1): он в сети
+целевого сервера и видит приватный адрес. При push тега `v*` CI публикует
+образ с версионным тегом и автоматически разворачивает его на VM2.
 
 ### Что проверено
 
@@ -262,3 +263,30 @@ make rollback            # вернуть предыдущую версию
 | `make rollback` | вернулась v0.5.0 |
 | Неверный тег v9.9.9 | отказ: образа нет в реестре |
 | Неверный пароль БД | отказ: контейнер не стал healthy |
+## Управление конфигурацией (лабораторная №7)
+
+Инфраструктура описана Ansible в каталоге `ansible/`: два окружения
+(`development` на VM1 и `preproduction` на VM2), общие/окруженческие
+переменные, секреты в Ansible Vault, роли `base`, `app` и `verify`.
+
+| Что | Где |
+|---|---|
+| Inventory и группы | `ansible/inventory/hosts.yml` |
+| Общие переменные | `ansible/group_vars/all.yml` |
+| Переменные окружений | `ansible/group_vars/<env>/vars.yml` |
+| Секреты (зашифрованы) | `ansible/group_vars/<env>/vault.yml` |
+| Роли | `ansible/roles/base`, `app`, `verify` |
+| Pipeline | `.github/workflows/infra.yml` (self-hosted runner) |
+
+Запуск на control node (VM1, от `admin`):
+
+```bash
+cd ansible
+ansible-playbook site.yml --syntax-check
+ansible-playbook site.yml --check --diff --limit preproduction
+ansible-playbook site.yml --limit preproduction
+```
+
+Проверено: повторный запуск даёт `changed=0`; ручное изменение `.env`
+восстанавливается повторным запуском; после настройки проверяются
+`/health`, `/version` и `/api/mountains`.
