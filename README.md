@@ -278,14 +278,15 @@ make rollback            # вернуть предыдущую версию
 | Роли | `ansible/roles/base`, `app`, `verify` |
 | Pipeline | `.github/workflows/infra.yml` (self-hosted runner) |
 
-Запуск на control node (VM1, от `admin`):
+Запуск на control node (VM1, от `admin`; проект принадлежит `appuser`):
 
 ```bash
-cd ansible
-ansible-playbook site.yml --syntax-check
-ansible-playbook site.yml --check --diff --limit preproduction
-ansible-playbook site.yml --limit preproduction
+sudo bash -c 'cd /home/appuser/DevOps1.6/ansible && \
+  ANSIBLE_VAULT_PASSWORD_FILE=/home/admin/.ansible/vault_pass \
+  ansible-playbook site.yml --limit preproduction'
 ```
+
+Или через self-hosted runner: `Actions → Infrastructure → Run workflow`.
 
 Проверено: повторный запуск даёт `changed=0`; ручное изменение `.env`
 восстанавливается повторным запуском; после настройки проверяются
