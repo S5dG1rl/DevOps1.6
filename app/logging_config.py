@@ -1,14 +1,62 @@
-"""Единая настройка логирования приложения."""
+"""Структурированные JSON-логи приложения."""
 
 from __future__ import annotations
 
+import contextvars
+import json
 import logging
 import os
 import sys
+from datetime import datetime, timezone
 
-LOG_FORMAT = "%(asctime)s %(levelname)-7s [%(name)s] %(message)s"
-DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "request_id", default="-"
+)
+
 DEFAULT_LEVEL = "INFO"
+
+# Поля, которые middleware и обработчики добавляют через extra=.
+EXTRA_FIELDS = (
+    "event",
+    "operation",
+    "method",
+    "path",
+    "status",
+    "result",
+    "duration_ms",
+    "error_type",
+)
+
+
+class JsonFormatter(logging.Formatter):
+    """Сериализует запись лога в одну JSON-строку.
+
+    В лог не попадают тело запроса, заголовки Authorization/Cookie и
+    переменные окружения с секретами: только перечисленные поля.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, object] = {
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "event": getattr(record, "event", None) or "log",
+            "message": record.getMessage(),
+            "request_id": getattr(record, "request_id", None) or request_id_var.get(),
+        }
+        for field in EXTRA_FIELDS:
+            if field == "event":
+                continue
+            value = getattr(record, field, None)
+            if value is not None:
+                payload[field] = value
+
+        if record.exc_info:
+            payload["exception"] = self.formatException(record.exc_info)
+        elif record.exc_text:
+            payload["exception"] = record.exc_text
+
+        return json.dumps(payload, ensure_ascii=False)
 
 
 def configure_logging() -> None:
@@ -21,7 +69,7 @@ def configure_logging() -> None:
     level = getattr(logging, level_name, logging.INFO)
 
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(logging.Formatter(LOG_FORMAT, DATE_FORMAT))
+    handler.setFormatter(JsonFormatter())
 
     root = logging.getLogger()
     for existing in list(root.handlers):

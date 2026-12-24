@@ -1,0 +1,46 @@
+groups:
+  - name: devops16
+    rules:
+      - alert: AppDown
+        expr: up{job="app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Приложение недоступно"
+          description: "Prometheus не может получить метрики приложения больше 1 минуты."
+
+      - alert: AppUnhealthy
+        expr: app_health_status == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Приложение не проходит /health"
+          description: "Проверка /health возвращает ошибку; скорее всего недоступна БД или нарушена конфигурация."
+
+      - alert: High5xxRate
+        expr: |
+          sum(rate(app_http_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(app_http_requests_total[5m])), 0.001)
+          > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокая доля ошибок 5xx"
+          description: "Более 5% запросов за последние 5 минут завершились ошибкой 5xx."
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(app_http_request_duration_seconds_bucket[5m]))
+          ) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокое время ответа p95"
+          description: "95-й перцентиль времени ответа превышает 1 секунду."

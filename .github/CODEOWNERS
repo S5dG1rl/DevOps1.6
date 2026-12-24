@@ -1,5 +1,6 @@
-# Критические файлы приёмки: изменения требуют согласования владельца.
-# Ветка main защищена, слияние без одобрения CODEOWNERS невозможно.
+# Владельцы критических файлов. В командном режиме для main включается
+# «Require review from Code Owners»; сейчас main защищена через PR + verify,
+# а изменения критических файлов дополнительно ловит ci_guards.sh.
 
 /tests/                 @S5dG1rl
 /pytest.ini             @S5dG1rl
@@ -11,3 +12,5 @@
 /scripts/ci_tests.sh    @S5dG1rl
 /scripts/container_check.sh @S5dG1rl
 /ansible/               @S5dG1rl
+/observability/         @S5dG1rl
+/deploy/                @S5dG1rl
