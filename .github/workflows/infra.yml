@@ -8,6 +8,8 @@ on:
         required: false
         default: 'preproduction'
   push:
+    branches:
+      - main
     paths:
       - 'ansible/**'
       - '.github/workflows/infra.yml'
