@@ -3,11 +3,14 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import time
+import uuid
 from datetime import date
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -15,7 +18,14 @@ from sqlalchemy.orm import Session, joinedload
 from app.auth import get_current_active_user
 from app.auth import router as auth_router
 from app.db import get_db
-from app.logging_config import configure_logging
+from app.logging_config import configure_logging, request_id_var
+from app.metrics import (
+    APP_HEALTH,
+    APP_INFO,
+    ASCENTS_COMPLETED,
+    HTTP_REQUEST_DURATION,
+    HTTP_REQUESTS,
+)
 from app.models import (
     Ascent,
     Climber,
@@ -53,25 +63,72 @@ app = FastAPI(
     description="API для учёта альпинистов с шифрованием ПДн и JWT-аутентификацией",
 )
 
+APP_INFO.labels(
+    version=os.getenv("APP_VERSION", "0.2.0"),
+    environment=os.getenv("APP_ENV", "development"),
+    git_sha=os.getenv("GIT_SHA", "unknown"),
+).set(1)
+
 
 @app.middleware("http")
-async def log_errors(request, call_next):
-    """Логирует необработанные исключения и ответы с кодом 5xx."""
+async def observe_requests(request, call_next):
+    """Logs one structured record per request and records Prometheus metrics.
+
+    Request bodies, cookies and Authorization headers are never logged.
+    """
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+    token = request_id_var.set(request_id)
+    method = request.method
+    path = request.url.path
+    start = time.perf_counter()
+    status = 500
+    error: Exception | None = None
+
     try:
         response = await call_next(request)
-    except Exception:
-        logger.exception(
-            "Необработанная ошибка: %s %s", request.method, request.url.path
-        )
+        status = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        return response
+    except Exception as exc:
+        error = exc
         raise
-    if response.status_code >= 500:
-        logger.error(
-            "Ответ %s на %s %s",
-            response.status_code,
-            request.method,
-            request.url.path,
-        )
-    return response
+    finally:
+        duration_ms = (time.perf_counter() - start) * 1000
+        route = request.scope.get("route")
+        metric_path = getattr(route, "path", path) if route is not None else path
+
+        if metric_path != "/metrics":
+            HTTP_REQUESTS.labels(
+                method=method, path=metric_path, status=str(status)
+            ).inc()
+            HTTP_REQUEST_DURATION.labels(method=method, path=metric_path).observe(
+                duration_ms / 1000
+            )
+
+        result = "ok" if status < 400 else "error"
+        extra = {
+            "event": "http_request",
+            "operation": f"{method} {path}",
+            "method": method,
+            "path": path,
+            "status": status,
+            "result": result,
+            "duration_ms": round(duration_ms, 2),
+        }
+        if error is not None:
+            logger.error(
+                "http_request",
+                extra=extra,
+                exc_info=(type(error), error, error.__traceback__),
+            )
+        elif status >= 500:
+            logger.error("http_request", extra=extra)
+        elif status >= 400:
+            logger.warning("http_request", extra=extra)
+        else:
+            logger.info("http_request", extra=extra)
+
+        request_id_var.reset(token)
 
 
 # Подключаем раздачу статических файлов (CSS, картинки и т.д.)
@@ -110,12 +167,29 @@ def health(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
     except Exception as exc:
-        logger.exception("Проверка доступности БД не удалась")
+        APP_HEALTH.set(0)
+        logger.exception(
+            "health_check",
+            extra={
+                "event": "health_check",
+                "operation": "GET /health",
+                "result": "error",
+            },
+        )
         raise HTTPException(
             status_code=503,
             detail={"status": "error", "database": "unavailable"},
         ) from exc
 
+    APP_HEALTH.set(1)
+    logger.info(
+        "health_check",
+        extra={
+            "event": "health_check",
+            "operation": "GET /health",
+            "result": "ok",
+        },
+    )
     return {
         "status": "ok",
         "database": "ok",
@@ -131,6 +205,12 @@ def version():
         "git_sha": os.getenv("GIT_SHA", "unknown"),
         "environment": os.getenv("APP_ENV", "development"),
     }
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    """Метрики Prometheus в текстовом формате."""
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 # ============================================
@@ -406,6 +486,7 @@ def complete_ascent(
     ascent.status = "completed"
     db.commit()
     db.refresh(ascent)
+    ASCENTS_COMPLETED.inc()
     return ascent
 
 

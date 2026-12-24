@@ -78,12 +78,15 @@ FastAPI + PostgreSQL, JWT-аутентификация, шифрование п�
 ## Логирование
 
 Уровень задаётся переменной `LOG_LEVEL` (по умолчанию `INFO`).
-Логи пишутся в stdout: под systemd они уходят в journald, в контейнере —
-в лог Docker.
+Логи пишутся в stdout одной JSON-строкой: `ts`, `level`, `event`,
+`request_id`, `operation`, `method`, `path`, `status`, `result`,
+`duration_ms`. Пароли, токены, cookies и тела запросов не логируются.
 
 ```bash
-sudo journalctl -u devops-app -f
+docker compose -f docker-compose.deploy.yml logs -f app
 ```
+
+Структурированные журналы и метрики описаны в [OBSERVABILITY.md](OBSERVABILITY.md).
 
 ## Отчёты проверок
 
@@ -299,3 +302,22 @@ sudo bash -c 'cd /home/appuser/DevOps1.6/ansible && \
 восстанавливается повторным запуском; после настройки проверяются
 `/health`, `/version` и `/api/mountains`.
 <!-- demo change -->
+
+## Наблюдаемость и диагностика (лабораторная №8)
+
+В предэксплуатационном окружении развёрнуты Prometheus, Grafana и
+node-exporter. Приложение отдаёт структурированные JSON-логи и метрики
+`/metrics`; правила и дашборд лежат в `observability/`.
+
+| Что | Где |
+|---|---|
+| Метрики приложения | `GET /metrics` |
+| Журналы | `docker compose -f docker-compose.deploy.yml logs -f app` |
+| Prometheus | `127.0.0.1:9090` на VM2 |
+| Grafana | `127.0.0.1:3000` на VM2, `admin` / `admin` |
+| Правила алертов | `observability/prometheus/alerts.yml` |
+| Дашборд | `observability/grafana/dashboards/devops16.json` |
+| Инструкция диагностики | [OBSERVABILITY.md](OBSERVABILITY.md) |
+
+Итоговый выпуск `v0.6.0` проверяется через `/health`, `/version`,
+`/metrics`, панель Grafana и правило Prometheus.

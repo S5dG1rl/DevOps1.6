@@ -19,6 +19,15 @@
     group: "{{ deploy_user }}"
     mode: "0644"
 
+- name: Скопировать конфигурацию наблюдаемости
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/observability/"
+    dest: "{{ app_dir }}/observability/"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0644"
+    directory_mode: "0755"
+
 - name: Настройки окружения (.env)
   ansible.builtin.template:
     src: env.j2
